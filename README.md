@@ -12,7 +12,7 @@
 
 > **Official Agent Skills for the Nikrun toolchain — teaching AI coding agents how to use the `nik` CLI, portable Free Pascal SDKs, `nik.yaml`, packages, and tests.**
 
-[nikrun.dev](https://nikrun.dev) · [CLI](https://github.com/nikrun/cli) · [SDKs](https://github.com/nikrun/sdk) · [VS Code Extension](https://github.com/nikrun/vscode) · [GitHub Action](https://github.com/nikrun/github-setup) · **[Skills](https://github.com/nikrun/skills)** · [Website](https://github.com/nikrun/web) · [Examples](https://github.com/nikrun/examples)
+[nikrun.dev](https://nikrun.dev) · [CLI](https://github.com/nikrun/cli) · [SDKs](https://github.com/nikrun/sdk) · [VS Code Extension](https://github.com/nikrun/vscode) · [GitHub Action](https://github.com/nikrun/github-setup) · [Website](https://github.com/nikrun/web) · [Examples](https://github.com/nikrun/examples)
 
 ---
 
