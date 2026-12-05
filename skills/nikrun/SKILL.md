@@ -1,0 +1,95 @@
+---
+name: nikrun
+description: >
+  Use when working in Free Pascal or Object Pascal projects managed with Nikrun
+  (nik.yaml, nik.lock, nik CLI), managing Free Pascal SDKs (nik sdk) or
+  decentralized packages (nik pkg), or scaffolding, building, running, testing,
+  and troubleshooting Nikrun projects.
+---
+
+# Nikrun — Agent Guide for the `nik` CLI & Ecosystem
+
+## Mental Model
+
+- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), manifest inspection (`nik manifest`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
+- **User scope (`~/.nikrun`)** *(override via `NIKRUN_HOME` or `--nikrun-home`)*:
+  - `sdks/<sdkId>/`: Prebuilt, SHA-256-verified Free Pascal toolchains (`bin/`, `units/`, `source/rtl/`, `source/packages/`). There is **no** global "active" SDK; each project pins `toolchain.fpc` in `nik.yaml`.
+  - `cache/pkg/`: Immutable, SHA-256-verified source packages shared across projects.
+  - Never requires admin/root privileges and never writes to `/etc/fpc.cfg` or system `PATH`.
+- **Project scope**:
+  - `nik.yaml` (`nik.yml`): Declarative manifest owned by the user/repo with one root (`program`, `library`, or `package`). `nik` never mutates `nik.yaml`.
+  - `nik.lock`: Deterministic Minimal Version Selection (MVS) + cross-transport SHA-256 tree-hash lockfile.
+  - `.nik/cache/<sdkId>-<profile>`: Checkout-local `.ppu`/`.o` build cache (safe for parallel Git worktrees and concurrent agents).
+  - `.nik/bin/`: Default output directory for compiled binaries.
+
+## Non-Negotiable Rules
+
+1. **Always use `nik` — never invoke `fpc`, `ppc*`, or `lazbuild` directly.** `nik build` invokes the pinned SDK's `ppc*` backend directly (`-n @<sdk>/fpc.cfg`) and isolates outputs in `.nik/cache/`.
+2. **Always pass `--json`** when inspecting, building, testing, or querying SDKs/packages.
+   - When `stdout` is redirected (pipes/agent subprocesses), `nik` automatically emits **compact single-line JSON** with no ANSI escapes or spinners.
+   - Preflight and argument errors with `--json` are also emitted as JSON on `stdout` (`{"success":false,"exitCode":...,"error":"..."}`) with an empty `stderr`.
+3. **Dependencies are declarative — there is NO `nik pkg add` or `nik pkg remove`.**
+   Edit `dependencies:` (or `test.dependencies:`) in `nik.yaml`, then run `nik pkg fetch --json` or `nik build --json`.
+4. **Inspect safely first with `nik manifest --json`.**
+   It resolves `nik.yaml` (kind, profiles, `fpcVersion`, `targetTriplet`, `entryPath`, `sdkInstalled`, `sdkId`) with zero compilation and zero network downloads.
+5. **Never guess Free Pascal APIs from Delphi memory.**
+   Get the active SDK `installPath` from `nik build --json` or `nik sdk info <ver> --json`, then inspect real `interface` sections under `<installPath>/source/rtl/` and `<installPath>/source/packages/`.
+6. **Respect non-TTY, CI, and stdio constraints:**
+   - Use `--locked` in CI / reproducible checks (fails if `nik.lock` is missing or out of sync) and `--offline` when network access is disabled.
+   - `nik run <https://...>` fails closed without a TTY or under `CI` unless `--trust` is passed.
+   - When launching stdio-protocol programs (such as MCP servers) via `nik run`, pass `--quiet` so `nik` diagnostics go to `stderr` and `stdout` stays clean.
+
+## Core Workflows
+
+### Inspect & Scaffold
+```bash
+nik manifest --json                        # Resolve nik.yaml without compiling or downloading
+nik manifest --json -p release             # Inspect release profile overlays
+nik init my-app --program --fpc 3.2.4 --json
+nik init my-lib --library --json
+nik init my-pkg --package --json
+```
+
+### Build & Run
+```bash
+nik build --json                           # Provision SDK/deps if needed & compile (debug)
+nik build -p release --locked --json       # Reproducible release build with lockfile check
+nik build --clean --json                   # Clear profile cache and rebuild (-B)
+nik run -- --port 8080                     # Build and run project, forwarding args after `--`
+nik run path/to/script.pas -- arg1         # Compile and run a single Pascal file
+nik run --quiet --                         # Keep stdout strictly for the child program
+```
+`nik build --json` returns structured `diagnostics[]` (`file`, `line`, `column`, `severity`, `code`, `message`) and `toolchain.installPath`. Source-only `package` manifests are not compiled standalone by `nik build`; check them via a consuming `program`/`library` or `nik test`.
+
+### Auto-Discovered Testing (`nik test`)
+Test units named `*.test.pas`, `*_test.pas`, `*.test.pp`, or `*_test.pp` in `entry`'s directory and `unitPaths` are discovered automatically (`test.entry` / `test.output` do **not** exist; `heaptrc` leak checking is on by default):
+```bash
+nik test --list --json                     # Static scan: list IDs without compiling or SDK
+nik test --json                            # Build runner & run all tests
+nik test "MyUnit.TMyTests.TestFoo" --json  # Case-insensitive filter; multiple filters OR-ed
+nik test --json-stream                     # NDJSON events (`build`, `start`, `pass`, `fail`, `summary`)
+```
+Exit codes: `0` all passed · `1` test failure or memory leak (`leaks.unfreedBlocks > 0`) · compiler exit code on build error · `2` usage error.
+
+### Packages (`nik pkg`) & SDKs (`nik sdk`)
+```bash
+nik pkg list --json                        # Direct + transitive packages and cache paths
+nik pkg list --test --json                 # Include test.dependencies
+nik pkg fetch --json                       # Hydrate cache & update nik.lock
+nik pkg update --json                      # Advance compatible SemVer tags / branches in nik.lock
+nik pkg info https://github.com/org/repo --json
+```
+```bash
+nik sdk list --json                        # Installed SDKs in ~/.nikrun/sdks/
+nik sdk list --remote --json               # Available prebuilt SDKs
+nik sdk info 3.2.4 --json                  # Verify paths (`installPath`) and SDK health
+nik sdk install 3.2.4                      # Explicit SDK install (auto-runs on `nik build` too)
+nik sdk update --json                      # Update installed SDKs to newer commits
+```
+
+## References & Deeper Docs
+
+- Editing `nik.yaml` (`program` / `library` / `package`, dependency syntax, `targets`, `profiles`, `$reset`, `test`, `windows`, `nikmanifest`) → read `references/nik-yaml-patterns.md`
+- Avoiding Delphi-vs.-FPC hallucinations, checking RTL sources, FPC `3.2.2`/`3.2.4`/`3.3.1` differences, and fixing `heaptrc` leaks → read `references/fpc-grounding.md`
+- Exact flags for your locally installed binary → run `nik <command> --help`
+- Complete online reference → `https://nikrun.dev/llms.txt` (`https://nikrun.dev/llms-full.txt`, `https://nikrun.dev/docs/reference/manifest.md`, `https://nikrun.dev/docs/reference/cli.md`)
