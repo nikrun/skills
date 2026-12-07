@@ -10,7 +10,7 @@ Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun 
 
 1. **Find the project's pinned Free Pascal version:**
    ```bash
-   nik manifest --json
+   nik inspect manifest --json
    ```
 2. **Locate the SDK root on disk:**
    ```bash
@@ -37,7 +37,7 @@ Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun 
 | `advancedRecords` / `typeHelpers` | Supported (`modeSwitches`) | Supported |
 | Generic routines & classes | Supported (`generic`/`specialize` in `objfpc`) | Supported |
 
-Always check `toolchain.fpc` in `nik.yaml` (or `nik manifest --json`) before using `3.3.1`-only syntax.
+Always check `toolchain.fpc` in `nik.yaml` (or `nik inspect manifest --json`) before using `3.3.1`-only syntax.
 
 ---
 

@@ -11,7 +11,7 @@ description: >
 
 ## Mental Model
 
-- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), manifest inspection (`nik manifest`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
+- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), read-only inspection (`nik inspect manifest`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), cache cleanup (`nik clean`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
 - **User scope (`~/.nikrun`)** *(override via `NIKRUN_HOME` or `--nikrun-home`)*:
   - `sdks/<sdkId>/`: Prebuilt, SHA-256-verified Free Pascal toolchains (`bin/`, `units/`, `source/rtl/`, `source/packages/`). There is **no** global "active" SDK; each project pins `toolchain.fpc` in `nik.yaml`.
   - `cache/pkg/`: Immutable, SHA-256-verified source packages shared across projects.
@@ -19,7 +19,7 @@ description: >
 - **Project scope**:
   - `nik.yaml` (`nik.yml`): Declarative manifest owned by the user/repo with one root (`program`, `library`, or `package`). `nik` never mutates `nik.yaml`.
   - `nik.lock`: Deterministic Minimal Version Selection (MVS) + cross-transport SHA-256 tree-hash lockfile.
-  - `.nik/cache/<sdkId>-<profile>`: Checkout-local `.ppu`/`.o` build cache (safe for parallel Git worktrees and concurrent agents).
+  - `.nik/cache/<sdkId>/<profile>/<slot>/`: Checkout-local `.ppu`/`.o` build cache (`cli-build`, `cli-test`, `lsp-build`, `lsp-test`; safe for parallel Git worktrees and concurrent agents).
   - `.nik/bin/`: Default output directory for compiled binaries.
 
 ## Non-Negotiable Rules
@@ -30,7 +30,7 @@ description: >
    - Preflight and argument errors with `--json` are also emitted as JSON on `stdout` (`{"success":false,"exitCode":...,"error":"..."}`) with an empty `stderr`.
 3. **Dependencies are declarative — there is NO `nik pkg add` or `nik pkg remove`.**
    Edit `dependencies:` (or `test.dependencies:`) in `nik.yaml`, then run `nik pkg fetch --json` or `nik build --json`.
-4. **Inspect safely first with `nik manifest --json`.**
+4. **Inspect safely first with `nik inspect manifest --json`.**
    It resolves `nik.yaml` (kind, profiles, `fpcVersion`, `targetTriplet`, `entryPath`, `sdkInstalled`, `sdkId`) with zero compilation and zero network downloads.
 5. **Never guess Free Pascal APIs from Delphi memory.**
    Get the active SDK `installPath` from `nik build --json` or `nik sdk info <ver> --json`, then inspect real `interface` sections under `<installPath>/source/rtl/` and `<installPath>/source/packages/`.
@@ -43,18 +43,20 @@ description: >
 
 ### Inspect & Scaffold
 ```bash
-nik manifest --json                        # Resolve nik.yaml without compiling or downloading
-nik manifest --json -p release             # Inspect release profile overlays
+nik inspect manifest --json                # Resolve nik.yaml without compiling or downloading
+nik inspect manifest --json -p release     # Inspect release profile overlays
 nik init my-app --program --fpc 3.2.4 --json
 nik init my-lib --library --json
 nik init my-pkg --package --json
 ```
 
-### Build & Run
+### Build, Run & Clean
 ```bash
 nik build --json                           # Provision SDK/deps if needed & compile (debug)
 nik build -p release --locked --json       # Reproducible release build with lockfile check
 nik build --clean --json                   # Clear profile cache and rebuild (-B)
+nik clean --stale --dry-run --json         # Preview orphaned/old cache slots under .nik/cache
+nik clean --json                           # Remove all checkout-local .nik/cache entries
 nik run -- --port 8080                     # Build and run project, forwarding args after `--`
 nik run path/to/script.pas -- arg1         # Compile and run a single Pascal file
 nik run --quiet --                         # Keep stdout strictly for the child program
