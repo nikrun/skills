@@ -11,7 +11,7 @@ description: >
 
 ## Mental Model
 
-- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), read-only inspection (`nik inspect manifest`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), cache cleanup (`nik clean`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
+- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), read-only manifest/schema/AST/SDK inspection (`nik inspect`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), cache cleanup (`nik clean`), Model Context Protocol server (`nik mcp`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
 - **User scope (`~/.nikrun`)** *(override via `NIKRUN_HOME` or `--nikrun-home`)*:
   - `sdks/<sdkId>/`: Prebuilt, SHA-256-verified Free Pascal toolchains (`bin/`, `units/`, `source/rtl/`, `source/packages/`). There is **no** global "active" SDK; each project pins `toolchain.fpc` in `nik.yaml`.
   - `cache/pkg/`: Immutable, SHA-256-verified source packages shared across projects.
@@ -30,10 +30,10 @@ description: >
    - Preflight and argument errors with `--json` are also emitted as JSON on `stdout` (`{"success":false,"exitCode":...,"error":"..."}`) with an empty `stderr`.
 3. **Dependencies are declarative — there is NO `nik pkg add` or `nik pkg remove`.**
    Edit `dependencies:` (or `test.dependencies:`) in `nik.yaml`, then run `nik pkg fetch --json` or `nik build --json`.
-4. **Inspect safely first with `nik inspect manifest --json`.**
-   It resolves `nik.yaml` (kind, profiles, `fpcVersion`, `targetTriplet`, `entryPath`, `sdkInstalled`, `sdkId`) with zero compilation and zero network downloads.
+4. **Inspect safely first with `nik` MCP tools or `nik inspect --json`.**
+   When the `nik` MCP server is connected, call `project_overview`, `manifest_schema`, `inspect_outline`, `inspect_unit`, `lookup_symbol`, and `check_project`. Otherwise run stateless CLI equivalents (`nik inspect manifest --json`, `nik inspect schema --json`, `nik inspect outline|unit|symbol ... --json`) with zero compilation and zero network downloads.
 5. **Never guess Free Pascal APIs from Delphi memory.**
-   Get the active SDK `installPath` from `nik build --json` or `nik sdk info <ver> --json`, then inspect real `interface` sections under `<installPath>/source/rtl/` and `<installPath>/source/packages/`.
+   Use `inspect_unit` / `lookup_symbol` (via `nik mcp`) or `nik inspect unit <Unit> --json` / `nik inspect symbol <Query> --scope sdk --json` first to verify exact Free Pascal RTL/package signatures and PasDoc comments. When reading raw files on disk, get `installPath` from `nik inspect manifest --json`, `nik build --json`, or `nik sdk info <ver> --json` and inspect `<installPath>/source/rtl/` and `<installPath>/source/packages/`.
 6. **Respect non-TTY, CI, and stdio constraints:**
    - Use `--locked` in CI / reproducible checks (fails if `nik.lock` is missing or out of sync) and `--offline` when network access is disabled.
    - `nik run <https://...>` fails closed without a TTY or under `CI` unless `--trust` is passed.
@@ -45,10 +45,30 @@ description: >
 ```bash
 nik inspect manifest --json                # Resolve nik.yaml without compiling or downloading
 nik inspect manifest --json -p release     # Inspect release profile overlays
+nik inspect schema --section build --json  # Exact nik.yaml schema keys, defaults & enums
+nik inspect outline src/app.pas --interface-only --json
+nik inspect unit fpjson --no-source --outline --json
+nik inspect symbol TJSONObject.FindPath --unit fpjson --json
 nik init my-app --program --fpc 3.2.4 --json
 nik init my-lib --library --json
 nik init my-pkg --package --json
 ```
+
+### MCP Server (`nik mcp`)
+`nik mcp` runs Nikrun's Model Context Protocol server (server name `nik`) over NDJSON `stdio` (default) or loopback TCP (`--socket <port>`). Flags: `--manifest <path>`, `--profile <name>`, `--socket <port>`, `--log-file <path>`.
+
+Register in Claude Code (`claude mcp add nik -- nik mcp`) or generic `mcp.json` (`{"mcpServers":{"nik":{"command":"nik","args":["mcp"]}}}`):
+
+| Tool | Key Parameters | Purpose |
+| :--- | :--- | :--- |
+| `project_overview` | `manifest?`, `profile?` | Resolved `nik.yaml` metadata, profiles, entry, triplets, SDK status |
+| `manifest_schema` | `section?` | `nik.yaml` keys, types, defaults, enums, and FPC flags |
+| `inspect_outline` | `file`, `manifest?`, `profile?`, `test_context?`, `interface_only?` | Parsed module kind, `uses`, and symbols with 1-based ranges |
+| `inspect_unit` | `unit`, `manifest?`, `profile?`, `test_context?`, `include_source?`, `include_outline?` | Resolve project/dep/SDK unit `uses`, interface bounds, source/outline |
+| `lookup_symbol` | `query`, `unit?`, `scope?`, `exact?`, `all_sections?`, `limit?` | Search declarations (`project`, `deps`, `sdk`, `all`) + PasDoc |
+| `check_project` | `file?`, `manifest?`, `profile?`, `test_context?`, `clean?` | Fast `-Cn` check (no linking) returning structured diagnostics |
+
+All MCP tools are read-only / check-only (`readOnlyHint: true`): `nik mcp` never downloads SDKs/packages, mutates `nik.lock`, links binaries, or runs tests—use `nik build --json`, `nik pkg fetch --json`, and `nik test --json` for those.
 
 ### Build, Run & Clean
 ```bash

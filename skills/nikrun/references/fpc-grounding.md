@@ -8,18 +8,26 @@ Use this reference whenever writing or debugging Object Pascal code in a Nikrun 
 
 Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun SDK ships full source code for its RTL and standard packages (`fcl-*`, etc.).
 
-1. **Find the project's pinned Free Pascal version:**
+1. **Prefer `nik mcp` or `nik inspect` for token-light API lookup:**
+   - If the `nik` MCP server (`nik mcp`) is connected, use `inspect_unit`, `lookup_symbol`, and `inspect_outline` to get exact declarations, `uses` lists, and PasDoc comments without reading entire source files.
+   - Via CLI (stateless, no build or download):
+     ```bash
+     nik inspect outline src/app.pas --interface-only --json
+     nik inspect unit fpjson --no-source --outline --json
+     nik inspect symbol FormatDateTime --scope sdk --exact --json
+     ```
+2. **Find the project's pinned Free Pascal version:**
    ```bash
    nik inspect manifest --json
    ```
-2. **Locate the SDK root on disk:**
+3. **Locate the SDK root on disk (direct-file fallback):**
    ```bash
    nik sdk info <fpcVersion> --json
    ```
    Read `installPath` (also returned as `toolchain.installPath` by `nik build --json`).
    - RTL sources: `<installPath>/source/rtl/` (common units in `objpas/`, `inc/`, OS-specific in `win/`, `linux/`, `darwin/`, `unix/`)
    - Standard packages: `<installPath>/source/packages/` (e.g. `fcl-json/`, `fcl-web/`, `fcl-process/`, `fcl-fpcunit/`, `regexpr/`)
-3. **Locate resolved project dependencies:**
+4. **Locate resolved project dependencies:**
    ```bash
    nik pkg list --json            # or add --test for test.dependencies
    ```

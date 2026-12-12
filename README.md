@@ -10,7 +10,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](./LICENSE)
 [![Website: nikrun.dev](https://img.shields.io/badge/website-nikrun.dev-0b0e14)](https://nikrun.dev)
 
-> **Official Agent Skills for the Nikrun toolchain — teaching AI coding agents how to use the `nik` CLI, portable Free Pascal SDKs, `nik.yaml`, packages, and tests.**
+> **Official Agent Skills for the Nikrun toolchain — teaching AI coding agents how to use the `nik` CLI, `nik mcp`, `nik inspect`, portable Free Pascal SDKs, `nik.yaml`, packages, and tests.**
 
 [nikrun.dev](https://nikrun.dev) · [CLI](https://github.com/nikrun/cli) · [SDKs](https://github.com/nikrun/sdk) · [VS Code Extension](https://github.com/nikrun/vscode) · [GitHub Action](https://github.com/nikrun/github-setup) · [Website](https://github.com/nikrun/web) · [Examples](https://github.com/nikrun/examples)
 
@@ -20,7 +20,7 @@
 
 | Skill | Path | Purpose |
 | :--- | :--- | :--- |
-| **`nikrun`** | [`skills/nikrun/SKILL.md`](./skills/nikrun/SKILL.md) | Workflows, `--json` conventions, `nik.yaml` / `nik.lock` patterns, and Free Pascal API grounding for the `nik` CLI ecosystem. |
+| **`nikrun`** | [`skills/nikrun/SKILL.md`](./skills/nikrun/SKILL.md) | Workflows, `nik mcp` / `nik inspect` usage, `--json` conventions, `nik.yaml` / `nik.lock` patterns, and Free Pascal API grounding for the `nik` CLI ecosystem. |
 
 ---
 
@@ -40,7 +40,7 @@ Or install manually by copying [`skills/nikrun/`](./skills/nikrun) into your age
 
 `nikrun/skills` and [`nikrun.dev/llms.txt`](https://nikrun.dev/llms.txt) serve complementary roles:
 
-- **`nikrun/skills` (this repository):** Compact, offline-ready operational instructions, CLI rules (`--json`, declarative dependencies, no raw `fpc`), and Free Pascal API-grounding workflows kept intentionally token-light.
+- **`nikrun/skills` (this repository):** Compact, offline-ready operational instructions, CLI and `nik mcp` rules (`--json`, `nik inspect`, declarative dependencies, no raw `fpc`), and Free Pascal API-grounding workflows kept intentionally token-light.
 - **[`nikrun.dev/llms.txt`](https://nikrun.dev/llms.txt) & [`llms-full.txt`](https://nikrun.dev/llms-full.txt):** Auto-generated, complete reference documentation for every `nik` command, `nik.yaml` field, and environment variable when fetching online docs.
 
 ---
