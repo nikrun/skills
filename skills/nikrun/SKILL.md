@@ -2,7 +2,7 @@
 name: nikrun
 description: >
   Use when working in Free Pascal or Object Pascal projects managed with Nikrun
-  (nik.yaml, nik.lock, nik CLI), managing Free Pascal SDKs (nik sdk) or
+  (nik.yaml, nik.lock, nik CLI), managing the Free Pascal SDK (nik sdk) or
   decentralized packages (nik pkg), or scaffolding, building, running, testing,
   and troubleshooting Nikrun projects.
 ---
@@ -11,9 +11,11 @@ description: >
 
 ## Mental Model
 
-- **`nik` CLI**: Single standalone native binary handling SDKs (`nik sdk`), project scaffolding (`nik init`), read-only manifest/schema/AST/SDK inspection (`nik inspect`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), cache cleanup (`nik clean`), Model Context Protocol server (`nik mcp`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
+- **`nik` CLI**: Single standalone native binary handling the SDK (`nik sdk`), project scaffolding (`nik init`), read-only manifest/schema/AST/SDK inspection (`nik inspect`), decentralized packages (`nik pkg`), compilation (`nik build`), execution (`nik run`), auto-discovered tests (`nik test`), cache cleanup (`nik clean`), Model Context Protocol server (`nik mcp`), Language Server (`nik lsp`), and Debug Adapter (`nik dap`).
 - **User scope (`~/.nikrun`)** *(override via `NIKRUN_HOME` or `--nikrun-home`)*:
-  - `sdks/<sdkId>/`: Prebuilt, SHA-256-verified Free Pascal toolchains (`bin/`, `units/`, `source/rtl/`, `source/packages/`). There is **no** global "active" SDK; each project pins `toolchain.fpc` in `nik.yaml`.
+  - `sdk/`: Installed SDK components, each with a `component.json` (`kind: compiler | targetunits | crosstools | sysroot`):
+    - `sdk/compilers/<id>/`: Prebuilt, SHA-256-verified Free Pascal Compilers (`bin/`, `units/`, `source/rtl/`, `source/packages/`). There is **no** global "active" Compiler; each project pins `toolchain.fpc` in `nik.yaml`.
+    - `sdk/targetunits/<id>/`, `sdk/crosstools/<id>/`, `sdk/sysroots/<id>/`: Target Units, GNU Cross-Tools, and Linux Sysroots installed on demand for `--target` cross-compilation.
   - `cache/pkg/`: Immutable, SHA-256-verified source packages shared across projects.
   - Never requires admin/root privileges and never writes to `/etc/fpc.cfg` or system `PATH`.
 - **Project scope**:
@@ -24,8 +26,8 @@ description: >
 
 ## Non-Negotiable Rules
 
-1. **Always use `nik` — never invoke `fpc`, `ppc*`, or `lazbuild` directly.** `nik build` invokes the pinned SDK's `ppc*` backend directly (`-n @<sdk>/fpc.cfg`) and isolates outputs in `.nik/cache/`.
-2. **Always pass `--json`** when inspecting, building, testing, or querying SDKs/packages.
+1. **Always use `nik` — never invoke `fpc`, `ppc*`, or `lazbuild` directly.** `nik build` invokes the pinned Compiler's `ppc*` backend directly (`-n @<compiler>/fpc.cfg`) and isolates outputs in `.nik/cache/`.
+2. **Always pass `--json`** when inspecting, building, testing, or querying SDK components or packages.
    - When `stdout` is redirected (pipes/agent subprocesses), `nik` automatically emits **compact single-line JSON** with no ANSI escapes or spinners.
    - Preflight and argument errors with `--json` are also emitted as JSON on `stdout` (`{"success":false,"exitCode":...,"error":"..."}`) with an empty `stderr`.
 3. **Dependencies are declarative — there is NO `nik pkg add` or `nik pkg remove`.**
@@ -61,18 +63,18 @@ Register in Claude Code (`claude mcp add nik -- nik mcp`) or generic `mcp.json` 
 
 | Tool | Key Parameters | Purpose |
 | :--- | :--- | :--- |
-| `project_overview` | `manifest?`, `profile?` | Resolved `nik.yaml` metadata, profiles, entry, triplets, SDK status |
+| `project_overview` | `manifest?`, `profile?` | Resolved `nik.yaml` metadata, profiles, entry, triplets, Compiler install status |
 | `manifest_schema` | `section?` | `nik.yaml` keys, types, defaults, enums, and FPC flags |
 | `inspect_outline` | `file`, `manifest?`, `profile?`, `test_context?`, `interface_only?` | Parsed module kind, `uses`, and symbols with 1-based ranges |
 | `inspect_unit` | `unit`, `manifest?`, `profile?`, `test_context?`, `include_source?`, `include_outline?` | Resolve project/dep/SDK unit `uses`, interface bounds, source/outline |
 | `lookup_symbol` | `query`, `unit?`, `scope?`, `exact?`, `all_sections?`, `limit?` | Search declarations (`project`, `deps`, `sdk`, `all`) + PasDoc |
 | `check_project` | `file?`, `manifest?`, `profile?`, `test_context?`, `clean?` | Fast `-Cn` check (no linking) returning structured diagnostics |
 
-All MCP tools are read-only / check-only (`readOnlyHint: true`): `nik mcp` never downloads SDKs/packages, mutates `nik.lock`, links binaries, or runs tests—use `nik build --json`, `nik pkg fetch --json`, and `nik test --json` for those.
+All MCP tools are read-only / check-only (`readOnlyHint: true`): `nik mcp` never downloads SDK components or packages, mutates `nik.lock`, links binaries, or runs tests—use `nik build --json`, `nik pkg fetch --json`, and `nik test --json` for those.
 
 ### Build, Run & Clean
 ```bash
-nik build --json                           # Provision SDK/deps if needed & compile (debug)
+nik build --json                           # Provision SDK components/deps if needed & compile (debug)
 nik build -p release --locked --json       # Reproducible release build with lockfile check
 nik build --clean --json                   # Clear profile cache and rebuild (-B)
 nik clean --stale --dry-run --json         # Preview orphaned/old cache slots under .nik/cache
@@ -86,14 +88,14 @@ nik run --quiet --                         # Keep stdout strictly for the child 
 ### Auto-Discovered Testing (`nik test`)
 Test units named `*.test.pas`, `*_test.pas`, `*.test.pp`, or `*_test.pp` in `entry`'s directory and `unitPaths` are discovered automatically (`test.entry` / `test.output` do **not** exist; `heaptrc` leak checking is on by default):
 ```bash
-nik test --list --json                     # Static scan: list IDs without compiling or SDK
+nik test --list --json                     # Static scan: list IDs without compiling or installed Compiler
 nik test --json                            # Build runner & run all tests
 nik test "MyUnit.TMyTests.TestFoo" --json  # Case-insensitive filter; multiple filters OR-ed
 nik test --json-stream                     # NDJSON events (`build`, `start`, `pass`, `fail`, `summary`)
 ```
 Exit codes: `0` all passed · `1` test failure or memory leak (`leaks.unfreedBlocks > 0`) · compiler exit code on build error · `2` usage error.
 
-### Packages (`nik pkg`) & SDKs (`nik sdk`)
+### Packages (`nik pkg`) & SDK (`nik sdk`)
 ```bash
 nik pkg list --json                        # Direct + transitive packages and cache paths
 nik pkg list --test --json                 # Include test.dependencies
@@ -102,11 +104,12 @@ nik pkg update --json                      # Advance compatible SemVer tags / br
 nik pkg info https://github.com/org/repo --json
 ```
 ```bash
-nik sdk list --json                        # Installed SDKs in ~/.nikrun/sdks/
-nik sdk list --remote --json               # Available prebuilt SDKs
-nik sdk info 3.2.4 --json                  # Verify paths (`installPath`) and SDK health
-nik sdk install 3.2.4                      # Explicit SDK install (auto-runs on `nik build` too)
-nik sdk update --json                      # Update installed SDKs to newer commits
+nik sdk list --json                        # Installed SDK components in ~/.nikrun/sdk/ (compilers, targetUnits, crossTools, sysroots)
+nik sdk list --remote --json               # Available prebuilt SDK components in remote index.json
+nik sdk info 3.2.4 --json                  # Verify Compiler paths (`installPath`) and health
+nik sdk install 3.2.4                      # Explicit Compiler install (auto-runs on `nik build` too)
+nik sdk install 3.3.1 --target x86_64-linux # Install Compiler + Target Units (+ Cross-Tools & Sysroot)
+nik sdk update --json                      # Update installed Compilers to newer commits
 ```
 
 ## References & Deeper Docs

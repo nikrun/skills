@@ -4,9 +4,9 @@ Use this reference whenever writing or debugging Object Pascal code in a Nikrun 
 
 ---
 
-## 1. Always Verify Real SDK & Package Sources
+## 1. Always Verify Real Compiler & Package Sources
 
-Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun SDK ships full source code for its RTL and standard packages (`fcl-*`, etc.).
+Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun Compiler component (`~/.nikrun/sdk/compilers/<id>/`) ships full source code for its RTL and standard packages (`fcl-*`, etc.).
 
 1. **Prefer `nik mcp` or `nik inspect` for token-light API lookup:**
    - If the `nik` MCP server (`nik mcp`) is connected, use `inspect_unit`, `lookup_symbol`, and `inspect_outline` to get exact declarations, `uses` lists, and PasDoc comments without reading entire source files.
@@ -20,7 +20,7 @@ Do not rely on memory of Delphi or arbitrary Free Pascal versions. Every Nikrun 
    ```bash
    nik inspect manifest --json
    ```
-3. **Locate the SDK root on disk (direct-file fallback):**
+3. **Locate the Compiler root on disk (direct-file fallback):**
    ```bash
    nik sdk info <fpcVersion> --json
    ```
@@ -66,7 +66,7 @@ Nikrun defaults to `build.mode: objfpc` and `build.longStrings: true` (`{$H+}`).
 
 ## 4. Common Delphi-to-FPC Unit Substitutions
 
-Standalone Free Pascal SDKs do **not** contain Delphi-only units:
+Standalone Free Pascal Compilers do **not** contain Delphi-only units:
 
 | Hallucinated Delphi Unit | Use in Free Pascal (`source/packages/`) |
 | :--- | :--- |

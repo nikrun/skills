@@ -10,7 +10,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](./LICENSE)
 [![Website: nikrun.dev](https://img.shields.io/badge/website-nikrun.dev-0b0e14)](https://nikrun.dev)
 
-> **Official Agent Skills for the Nikrun toolchain — teaching AI coding agents how to use the `nik` CLI, `nik mcp`, `nik inspect`, portable Free Pascal SDKs, `nik.yaml`, packages, and tests.**
+> **Official Agent Skills for the Nikrun toolchain — teaching AI coding agents how to use the `nik` CLI, `nik mcp`, `nik inspect`, the portable Free Pascal SDK, `nik.yaml`, packages, and tests.**
 
 [nikrun.dev](https://nikrun.dev) · [CLI](https://github.com/nikrun/cli) · [SDKs](https://github.com/nikrun/sdk) · [VS Code Extension](https://github.com/nikrun/vscode) · [GitHub Action](https://github.com/nikrun/github-setup) · [Website](https://github.com/nikrun/web) · [Examples](https://github.com/nikrun/examples)
 
